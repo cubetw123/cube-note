@@ -8,6 +8,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
@@ -109,6 +110,23 @@
     .timer-pad-glow.state-running {
       background: radial-gradient(circle at 50% 48%, rgba(16, 185, 129, 0.12) 0%, rgba(11, 14, 20, 0) 65%);
     }
+    /* 專注計時模式：開始計時後只保留計時數字畫面 */
+    body.timer-focus-mode #appHeader,
+    body.timer-focus-mode #bottomDockWrap,
+    body.timer-focus-mode #scrambleSection,
+    body.timer-focus-mode #timerStatsSection,
+    body.timer-focus-mode #recentPillsWrap,
+    body.timer-focus-mode #quickReviewBar {
+      display: none !important;
+    }
+    body.timer-focus-mode #appMain {
+      padding-top: 12px !important;
+      padding-bottom: 12px !important;
+    }
+    body.timer-focus-mode #timerPad {
+      width: 100%;
+      height: 100%;
+    }
     .timer-pad-glow.state-cancel {
       background: radial-gradient(circle at 50% 48%, rgba(240, 82, 82, 0.20) 0%, rgba(11, 14, 20, 0) 70%);
       box-shadow: inset 0 0 0 1px rgba(240, 82, 82, 0.35);
@@ -122,7 +140,7 @@
 </head>
 <body class="h-[100dvh] flex flex-col overflow-hidden overscroll-none">
   <!-- 簡潔頂部控制列（兩列配置，避免窄螢幕文字重疊） -->
-  <header class="bg-[#0b0e14]/95 backdrop-blur sticky top-0 z-20 border-b border-[#191f2a]">
+  <header id="appHeader" class="hidden bg-[#0c0f12]/95 backdrop-blur sticky top-0 z-20 border-b border-[#1c242d]">
     <div class="max-w-lg mx-auto px-3 pt-2 pb-1.5 flex flex-col gap-1.5">
       <!-- 第一列：方塊切換 + 項目膠囊 -->
       <div class="flex items-center justify-between gap-2 min-w-0">
@@ -169,7 +187,7 @@
             <path d="m7 7 10 10-5 5V2l5 5L7 17"></path>
           </svg>
           <span>藍牙</span>
-          <span id="btDot" class="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-slate-600"></span>
+          <span id="btDot" class="hidden absolute top-1 right-1.5 w-2 h-2 rounded-full bg-[#14b8a6] shadow-[0_0_8px_#2dd4bf]"></span>
         </button>
 
         <button
@@ -221,138 +239,139 @@
   <!-- 主要內容（預留底部導覽列高度） -->
   <main id="appMain" class="flex-1 min-h-0 overflow-hidden max-w-lg w-full mx-auto px-3 pt-1 pb-[86px] flex flex-col">
     <!-- ========== 分頁 0：主頁面（魔方筆記儀表板） ========== -->
-    <div id="viewHome" class="flex-1 flex flex-col gap-3.5 pt-2 pb-4">
-      <!-- 歡迎主卡片 + 3D 魔方視覺 + 開始計時 CTA -->
-      <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#112426] via-[#13181e] to-[#1a1f29] border border-[#2d384c] p-5 flex flex-col gap-4 shadow-2xl">
-        <div class="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-[#f05252]/18 blur-2xl"></div>
-        <div class="pointer-events-none absolute -bottom-10 -left-10 w-36 h-36 rounded-full bg-[#0d9488]/16 blur-2xl"></div>
-
-        <div class="relative flex items-center justify-between gap-2">
-          <div class="flex flex-col gap-1 min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="w-fit text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#f05252]/20 text-[#fca5a5] border border-[#f05252]/35 tracking-wider">魔方筆記</span>
-              <span id="homeHeroStatusPill" class="w-fit text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">準備開轉</span>
+    <div id="viewHome" class="flex-1 flex flex-col gap-4 pt-2 pb-4">
+      <!-- 個人資料與紀錄 -->
+      <section class="surface-card rounded-3xl p-4 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-3">
+          <button id="homeOpenBattleLobbyBtn" type="button" class="flex items-center gap-3 min-w-0 text-left cursor-pointer">
+            <span class="w-12 h-12 rounded-2xl bg-[#14b8a6]/15 border border-[#14b8a6]/40 text-[#2dd4bf] flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21a8 8 0 0 0-16 0"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </span>
+            <div class="min-w-0">
+              <div id="homeProfileName" class="text-lg font-extrabold text-white truncate leading-tight">方塊玩家</div>
+              <p id="homeSessionSubtitle" class="text-[11px] text-slate-400 mt-0.5 truncate">目前練習：rs3mv5 · 3×3×3</p>
             </div>
-            <h1 class="text-2xl font-extrabold text-white tracking-tight mt-1 leading-tight">開始你的<br />下一場練習</h1>
-            <p id="homeSessionSubtitle" class="text-xs text-slate-300/80 mt-0.5 truncate">目前練習：rs3mv5 · 3×3×3</p>
-          </div>
-
-          <!-- 精緻立體魔方 SVG 視覺 -->
-          <div class="w-[98px] h-[98px] shrink-0 drop-shadow-[0_10px_20px_rgba(0,0,0,0.55)]">
-            <svg viewBox="0 0 120 120" class="w-full h-full" aria-hidden="true">
-              <!-- U 面（頂） -->
-              <polygon points="60,12 80,22 60,32 40,22" fill="#facc15" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="40,22 60,32 40,42 20,32" fill="#f8fafc" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="80,22 100,32 80,42 60,32" fill="#facc15" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="60,32 80,42 60,52 40,42" fill="#facc15" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <!-- F 面（左前） -->
-              <polygon points="20,32 40,42 40,62 20,52" fill="#22c55e" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="40,42 60,52 60,72 40,62" fill="#f8fafc" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="20,52 40,62 40,82 20,72" fill="#22c55e" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="40,62 60,72 60,92 40,82" fill="#ef4444" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <!-- R 面（右前） -->
-              <polygon points="60,52 80,42 80,62 60,72" fill="#ef4444" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="80,42 100,32 100,52 80,62" fill="#14b8a6" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="60,72 80,62 80,82 60,92" fill="#f97316" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="80,62 100,52 100,72 80,82" fill="#ef4444" stroke="#0b0e14" stroke-width="2.2" stroke-linejoin="round"/>
-            </svg>
+          </button>
+          <div class="text-right shrink-0 flex flex-col items-end gap-1">
+            <span id="homeRankTierBadge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-900/30 border border-amber-700/50 text-amber-300">青銅</span>
+            <span id="homeRankLpText" class="font-mono-timer text-xs font-bold text-[#2dd4bf]">🏆 0 盃</span>
           </div>
         </div>
 
-        <button
-          id="homeStartTimerBtn"
-          type="button"
-          class="relative w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#14b8a6] to-[#0d9488] hover:from-[#0d9488] hover:to-[#0f766e] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-teal-950/50 flex items-center justify-center gap-2 transition cursor-pointer"
-        >
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="13" r="8"></circle>
-            <path d="M12 9v4l2 2"></path>
-            <path d="M9 2h6"></path>
-          </svg>
-          <span>開始計時練習</span>
-        </button>
-      </section>
-
-      <!-- 今日練習概覽（3 格 KPI + 進度條） -->
-      <section class="surface-card rounded-3xl p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold text-slate-300 tracking-wide">今日練習概覽</h2>
-          <span id="homeDailyPctText" class="font-mono-timer text-xs font-bold text-[#facc15]">0%</span>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <div class="bg-[#0e1218] border border-[#222935] rounded-2xl py-2.5 px-2 flex flex-col items-center gap-0.5">
+        <div class="grid grid-cols-4 gap-2">
+          <div class="bg-[#0e1218] border border-[#222935] rounded-2xl py-2.5 px-1.5 flex flex-col items-center gap-0.5">
             <span class="text-[10px] font-semibold text-slate-400">今日次數</span>
-            <span id="homeTodayCount" class="font-mono-timer text-base font-extrabold text-white">0/20</span>
+            <span id="homeTodayCount" class="font-mono-timer text-sm font-extrabold text-white">0/20</span>
           </div>
-          <div class="bg-[#0e1218] border border-[#222935] rounded-2xl py-2.5 px-2 flex flex-col items-center gap-0.5">
+          <div class="bg-[#0e1218] border border-[#222935] rounded-2xl py-2.5 px-1.5 flex flex-col items-center gap-0.5">
             <span class="text-[10px] font-semibold text-slate-400">目前 PB</span>
-            <span id="homeBestTime" class="font-mono-timer text-base font-extrabold text-[#facc15]">—</span>
+            <span id="homeBestTime" class="font-mono-timer text-sm font-extrabold text-[#facc15]">—</span>
           </div>
-          <div class="bg-[#0e1218] border border-[#222935] rounded-2xl py-2.5 px-2 flex flex-col items-center gap-0.5">
+          <div class="bg-[#0e1218] border border-[#222935] rounded-2xl py-2.5 px-1.5 flex flex-col items-center gap-0.5">
             <span class="text-[10px] font-semibold text-slate-400">目前 Ao5</span>
-            <span id="homeAo5Time" class="font-mono-timer text-base font-extrabold text-[#2dd4bf]">—</span>
+            <span id="homeAo5Time" class="font-mono-timer text-sm font-extrabold text-[#2dd4bf]">—</span>
           </div>
-        </div>
-
-        <div class="w-full h-1.5 bg-[#0e1218] rounded-full overflow-hidden border border-[#222935]">
-          <div id="homeDailyBar" class="h-full w-0 bg-[#facc15] rounded-full transition-all duration-300"></div>
+          <div class="bg-[#0e1218] border border-[#222935] rounded-2xl py-2.5 px-1.5 flex flex-col items-center gap-0.5">
+            <span class="text-[10px] font-semibold text-slate-400">排位戰績</span>
+            <span id="homeRankRecordSub" class="font-mono-timer text-[11px] font-bold text-slate-200 mt-0.5">0勝 0敗</span>
+          </div>
         </div>
       </section>
 
-      <!-- 功能快捷 2×2 卡片 -->
-      <section class="grid grid-cols-2 gap-2.5">
-        <button id="homeGoAlgBtn" type="button" class="bg-gradient-to-br from-[#131d35] to-[#11151d] border border-[#243b70]/70 hover:border-[#14b8a6] rounded-3xl p-4 flex flex-col gap-2 text-left transition cursor-pointer">
-          <span class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/35 text-[#2dd4bf] flex items-center justify-center">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 10 12 5 2 10l10 5 10-5z"></path>
-              <path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"></path>
-            </svg>
-          </span>
-          <span class="text-sm font-bold text-white">CFOP 公式庫</span>
-          <span id="homeAlgProgressSub" class="text-[11px] text-blue-200/75">已學會 0 / 130</span>
-          <div class="w-full h-1 bg-black/40 rounded-full overflow-hidden mt-0.5">
-            <div id="homeAlgMiniBar" class="h-full w-0 bg-[#14b8a6] rounded-full transition-all duration-300"></div>
+      <!-- 排位賽 -->
+      <section class="flex flex-col gap-2.5">
+        <button id="homeRankedBtn" type="button" class="w-full text-left bg-gradient-to-br from-[#0f2c2f] via-[#0e1e23] to-[#0c1117] border border-[#14b8a6]/50 hover:border-[#14b8a6] rounded-3xl p-5 flex flex-col gap-3 transition cursor-pointer shadow-lg">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex flex-col gap-1">
+              <span class="w-fit text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#14b8a6]/20 border border-[#14b8a6]/40 text-[#2dd4bf]">BO3 盃賽</span>
+              <span class="text-2xl font-extrabold text-white tracking-tight mt-0.5">排位賽</span>
+              <span class="text-xs text-slate-300">三戰兩勝升段・AI 實力配對</span>
+            </div>
+            <span class="w-12 h-12 rounded-2xl bg-[#14b8a6]/15 border border-[#14b8a6]/35 text-[#2dd4bf] flex items-center justify-center shrink-0">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                <path d="M4 22h16"></path>
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+              </svg>
+            </span>
           </div>
+          <div class="w-full py-3 rounded-2xl bg-gradient-to-r from-[#14b8a6] to-[#0d9488] text-white font-extrabold text-sm text-center shadow-md">開始排位賽</div>
         </button>
 
-        <button id="homeGoCoachBtn" type="button" class="bg-gradient-to-br from-[#0f241c] to-[#11151d] border border-emerald-700/45 hover:border-emerald-400 rounded-3xl p-4 flex flex-col gap-2 text-left transition cursor-pointer">
-          <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"></path>
-              <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"></path>
-            </svg>
-          </span>
-          <span class="text-sm font-bold text-white">CFOP 教練</span>
-          <span class="text-[11px] text-slate-400">十字解法與 3D 分析</span>
-        </button>
-
-        <button id="homeGoVideoBtn" type="button" class="bg-gradient-to-br from-[#241c0d] to-[#11151d] border border-amber-700/45 hover:border-amber-400 rounded-3xl p-4 flex flex-col gap-2 text-left transition cursor-pointer">
-          <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 flex items-center justify-center">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
-              <circle cx="12" cy="13" r="3"></circle>
-            </svg>
-          </span>
-          <span class="text-sm font-bold text-white">錄影分析</span>
-          <span class="text-[11px] text-slate-400">慢動作四階段拆解</span>
-        </button>
-
-        <button id="homeGoHistoryBtn" type="button" class="bg-gradient-to-br from-[#281317] to-[#11151d] border border-[#7f2a35]/55 hover:border-[#f05252] rounded-3xl p-4 flex flex-col gap-2 text-left transition cursor-pointer">
-          <span class="w-9 h-9 rounded-xl bg-[#f05252]/15 border border-[#f05252]/30 text-[#f87171] flex items-center justify-center">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-              <path d="M3 3v5h5"></path>
-              <path d="M12 7v5l4 2"></path>
-            </svg>
-          </span>
-          <span class="text-sm font-bold text-white">成績紀錄</span>
-          <span id="homeSolvesSub" class="text-[11px] text-slate-400">尚無紀錄</span>
-        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="homeQuickMatchBtn" type="button" class="bg-gradient-to-br from-[#16202a] to-[#11151d] border border-[#2a3b4c] hover:border-[#14b8a6] rounded-3xl p-4 flex flex-col gap-1 text-left transition cursor-pointer">
+            <span class="text-sm font-extrabold text-white">快速配對</span>
+            <span class="text-[11px] text-slate-400">單場即戰力・不扣分</span>
+          </button>
+          <button id="homeRankBoardBtn" type="button" class="bg-gradient-to-br from-[#1f1c12] to-[#11151d] border border-[#524621]/70 hover:border-[#facc15] rounded-3xl p-4 flex flex-col gap-1 text-left transition cursor-pointer">
+            <span class="text-sm font-extrabold text-white">段位排行</span>
+            <span class="text-[11px] text-amber-200/80">查看本機 TOP 8</span>
+          </button>
+        </div>
       </section>
 
-      <!-- 最近練習紀錄 -->
+      <!-- 個人練習紀錄 -->
       <section class="surface-card rounded-3xl p-4 flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-xs font-bold text-slate-300 tracking-wide">最近練習</h2>
-  
+          <h2 class="text-xs font-bold text-slate-300 tracking-wide">個人練習紀錄</h2>
+          <button id="homeSeeAllSolvesBtn" type="button" class="text-[11px] font-semibold text-[#2dd4bf] hover:text-white cursor-pointer">查看全部 ›</button>
+        </div>
+        <div id="homeRecentEmpty" class="py-4 text-center text-xs text-slate-500">
+          還沒有紀錄，切到下方「練習」開第一把吧！
+        </div>
+        <ul id="homeRecentList" class="hidden flex-col divide-y divide-[#222935]"></ul>
+      </section>
+    </div>
+
+    <!-- ========== 分頁 1：練習計時（仿 2358.jpg 排版） ========== -->
+    <div id="viewTimer" class="flex-1 min-h-0 flex flex-col justify-between gap-1.5 overflow-hidden">
+      <!-- 打亂公式（大字置中，無笨重邊框） -->
+      <section id="scrambleSection" class="shrink-0 pt-0.5 pb-1">
+        <p
+          id="scrambleText"
+          class="font-mono-timer text-base sm:text-lg font-bold text-slate-100 leading-tight tracking-wide text-center break-words max-h-[22dvh] overflow-y-auto no-scrollbar"
+        >
+          U' D' F' R' L' D B' D' F2 D
+        </p>
+        <!-- 藍牙同步狀態提示列（連線後顯示） -->
+        <div id="btSyncBanner" class="hidden mt-2 mx-auto w-fit items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-[11px] font-semibold text-blue-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+          <span id="btSyncBannerText">已連線藍牙方塊</span>
+          <span id="btLastMoveBadge" class="font-mono-timer text-white"></span>
+        </div>
+      </section>
+
+      <!-- 中央巨型計時區（點擊或按住空白鍵 0.3 秒） -->
+      <section
+        id="timerPad"
+        role="button"
+        tabindex="0"
+        aria-label="按住空白鍵或長按此區域 0.3 秒變綠燈後放開開始計時"
+        class="timer-pad timer-pad-glow flex-1 min-h-[110px] py-2 flex flex-col items-center justify-center gap-2 cursor-pointer rounded-3xl focus:outline-none"
+      >
+        <div id="timerDisplay" class="font-mono-timer text-[66px] sm:text-[84px] leading-none font-bold tracking-tight text-[#e2e8f0] transition-colors">
+          0.00
+        </div>
+
+        <div id="statusBadge" class="inline-flex items-center gap-2 text-xs font-medium text-slate-400 transition-colors">
+          <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+          <span id="hintText">按住空白鍵或長按 0.3 秒變綠放開</span>
+        </div>
+
+        <!-- 0.3 秒蓄力細條 -->
+        <div class="w-36 h-1 bg-[#1b222e] rounded-full overflow-hidden" aria-hidden="true">
+          <div id="holdProgressBar" class="h-full w-0 bg-amber-400 rounded-full"></div>
+        </div>
+
+        <!-- 完成後手動選擇判罰（OK / +2 / DNF） -->
+        <div id="penaltyBar" class="hidden items-center gap-2 pt-1">
+          <button type="button" data-pen="ok" class="penalty-btn px-3 py-1 rounded-full text-xs font-bold bg-[#202733] text-slate-200 border border-[#323d4f] hover:border-emerald-400 transition cursor-pointer">OK</button>
+          <button type="button" data-pen="+2" class="penalty-btn px-3 py-1 rounded-full text-xs font-bold bg-[#202733] text-amber-300 border border-[#323d4f] hover:border-amber-400 transition cursor-pointer">+2</button>
+          <button type="button" data-pen="dnf" class="penalty-btn px-3 py-1 rounded-full text-xs font-bold bg-[#202733] text-[#f87171] border border-[#323d4f] hover:border-[#f05252] transition cursor-pointer">DNF</button>
+          <button id="deleteLatestSolveBtn" type="button" title="刪除此筆誤觸成績" class="px-2.5 py-1 rounded-full text-xs font-bold bg-[#202733] text-slate-400
